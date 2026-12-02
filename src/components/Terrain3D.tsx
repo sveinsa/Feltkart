@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import type { DxfItem, Item, OrthoItem, PhotoItem, Settings } from '../types';
 import type { Mesh3D, ParsedDxf } from '../lib/dxf';
 import { BASEMAPS, basemapById, customToBasemap } from '../lib/basemaps';
+import { PLAN_ATTRIBUTION, PLAN_DEFAULT, usePlanService, wmsTileTemplate } from '../lib/planlag';
 import { crsName, pointsToMeters, toLatLng } from '../lib/crs';
 import { colorFor, hexCss } from '../lib/ifcColors';
 import { formatAreaShort, formatLengthShort, historyRow, isDoubleClick, isTouchEvent, pathLength, ringArea, summarize } from '../lib/measure';
@@ -180,6 +181,7 @@ interface Ctx {
   proj: THREE.Matrix4;
   demSrc: TerrainKey | null;
   baseKey: string;
+  planKey?: string;
   /** Satt hvis three.js-tegningen feilet, så vi ikke gjentar samme feil i hver bildeflate */
   broken: boolean;
   demErrors: number;
@@ -223,6 +225,9 @@ export default function Terrain3D({ items, photos, dxf, settings, onOpenPhoto }:
   terrainSrcRef.current = terrainSrc;
   const startBase = settings.basemapId === 'osm' || settings.basemapId === 'kv-topo' || settings.basemapId === 'kv-gra' || settings.basemapId === 'custom' ? settings.basemapId : 'esri';
   const [baseId, setBaseId] = useState<string>(startBase);
+  const [planOn, setPlanOn] = useState<boolean>(settings.planOverlay?.on ?? PLAN_DEFAULT.on);
+  const [planOp, setPlanOp] = useState<number>(settings.planOverlay?.opacity ?? PLAN_DEFAULT.opacity);
+  const planSvc = usePlanService(planOn, settings.planOverlay?.layers);
   const [orthoOn, setOrthoOn] = useState<Record<string, boolean>>({});
   const [orthoOpacity, setOrthoOpacity] = useState<Record<string, number>>({});
   const [ifcOn, setIfcOn] = useState<Record<string, boolean>>({});
@@ -956,6 +961,30 @@ export default function Terrain3D({ items, photos, dxf, settings, onOpenPhoto }:
     }
   }, [ready, baseId, customBm?.url, orthos]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---------- Reguleringsplaner (WMS, draperes på terrenget) ----------
+  useEffect(() => {
+    const c = ctxRef.current;
+    if (!ready || !c) return;
+    const map = c.map;
+    try {
+      const show = planOn && planSvc.status === 'ok';
+      const tiles = planSvc.status === 'ok' ? wmsTileTemplate(planSvc.res.url, planSvc.res.layers) : '';
+      const srcKey = show ? tiles : '';
+      if (c.planKey !== srcKey) {
+        if (map.getLayer('plan')) map.removeLayer('plan');
+        if (map.getSource('plan')) map.removeSource('plan');
+        c.planKey = srcKey;
+        if (show) map.addSource('plan', { type: 'raster', tiles: [tiles], tileSize: 256, maxzoom: 22, attribution: PLAN_ATTRIBUTION });
+      }
+      if (show) {
+        if (!map.getLayer('plan')) map.addLayer({ id: 'plan', type: 'raster', source: 'plan', paint: { 'raster-opacity': planOp, 'raster-fade-duration': 0 } }, beforeCustom(map));
+        else { map.setPaintProperty('plan', 'raster-opacity', planOp); map.moveLayer('plan', beforeCustom(map)); }
+      }
+    } catch (e) {
+      report('Reguleringsplaner', e);
+    }
+  }, [ready, planOn, planOp, planSvc.status === 'ok' ? planSvc.res.layers.join(',') + planSvc.res.url : '', orthos]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- Ortofoto (draperes automatisk på terrenget) ----------
   useEffect(() => {
     const c = ctxRef.current;
@@ -1383,6 +1412,20 @@ export default function Terrain3D({ items, photos, dxf, settings, onOpenPhoto }:
             <select value={baseId} onChange={(e) => setBaseId(e.target.value)}>
               {baseOptions.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
+          </section>
+
+          <section data-testid="t3d-plan">
+            <h4>Reguleringsplaner</h4>
+            <div className="t3d-item">
+              <label className="t3d-check">
+                <input type="checkbox" className="chk" data-testid="t3d-plan-on" checked={planOn} onChange={(e) => setPlanOn(e.target.checked)} />
+                <span className="t3d-name">Gjeldende reguleringsplaner</span>
+              </label>
+              <input type="range" min={0.1} max={1} step={0.05} value={planOp} aria-label="Gjennomsiktighet reguleringsplaner"
+                onChange={(e) => setPlanOp(+e.target.value)} />
+            </div>
+            {planOn && planSvc.status === 'loading' && <p className="muted small">Henter reguleringsplaner …</p>}
+            {planOn && planSvc.status === 'error' && <p className="small plan-err">Fikk ikke kontakt med tjenesten for reguleringsplaner.</p>}
           </section>
 
           <section>

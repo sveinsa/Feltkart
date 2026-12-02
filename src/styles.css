@@ -991,3 +991,10 @@ th .rg-pop { top: 100%; left: 0; }
 .fld-card.slim .fld-conn .btn { padding: 6px 12px; min-height: 34px; white-space: nowrap; }
 .main.split .fld-card.slim { padding: 6px 8px; gap: 4px; }
 .fld-conn-slot .fld-showmap { display: none; }
+
+/* Reguleringsplaner */
+.plan-err { color: #b3261e; margin: 4px 0; }
+.plan-adv { margin-top: 6px; }
+.plan-adv summary { cursor: pointer; color: var(--muted); }
+.plan-adv label { display: grid; gap: 4px; margin-top: 6px; }
+.plan-adv input[type=text] { width: 100%; box-sizing: border-box; padding: 5px 6px; border: 1px solid var(--line-2); border-radius: 6px; font: inherit; }

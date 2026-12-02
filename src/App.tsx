@@ -306,7 +306,7 @@ export default function App() {
 
   const basemap = basemapById(settings.basemapId, settings.customBasemap);
   const visibleOrthos = items.filter((i) => i.kind === 'ortho' && !i.hidden).length;
-  const layerCount = (basemap.url ? 1 : 0) + visibleOrthos;
+  const layerCount = (basemap.url ? 1 : 0) + visibleOrthos + (settings.planOverlay?.on ? 1 : 0);
   const coordText = coord ? formatProjected(settings.projectCrs, coord.lat, coord.lng) : null;
 
   const toolBtn = (t: Tool, Icon: typeof IconPointer, title: string, label?: string) => (
@@ -405,6 +405,7 @@ export default function App() {
               dxf={dxf}
               basemapId={settings.basemapId}
               customBasemap={settings.customBasemap}
+              planOverlay={settings.planOverlay}
               projectCrs={settings.projectCrs}
               selection={selection}
               tool={tool}

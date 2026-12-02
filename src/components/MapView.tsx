@@ -4,6 +4,7 @@ import 'leaflet/dist/leaflet.css';
 import type { DxfItem, Item, OrthoItem, PhotoItem, Selection, Tool } from '../types';
 import type { DxfState } from '../state';
 import { basemapById } from '../lib/basemaps';
+import { PLAN_ATTRIBUTION, PLAN_DEFAULT, usePlanService, type PlanOverlay } from '../lib/planlag';
 import { crsName, pointsToMeters, toLatLng, transform } from '../lib/crs';
 import { formatAreaShort, formatLengthShort, historyRow, isDoubleClick, isTouchEvent, pathLength, ringArea, summarize } from '../lib/measure';
 import type { ClickMemo, MeasureMode, MPt } from '../lib/measure';
@@ -30,6 +31,7 @@ interface Props {
   dxf: Record<string, DxfState>;
   basemapId: string;
   customBasemap?: { name: string; url: string; maxNativeZoom?: number };
+  planOverlay?: PlanOverlay;
   projectCrs: string;
   selection: Selection;
   tool: Tool;
@@ -135,6 +137,7 @@ export default function MapView(props: Props) {
     const map = L.map(el.current!, { zoomControl: false, maxZoom: 22, minZoom: 3 }).setView([63.43, 10.4], 6);
     mapRef.current = map;
     map.createPane('orthoPane').style.zIndex = '250';
+    map.createPane('planPane').style.zIndex = '270';
     map.createPane('dxfPane').style.zIndex = '420';
     map.createPane('measurePane').style.zIndex = '650';
     L.control.zoom({ position: 'topleft', zoomInTitle: 'Zoom inn', zoomOutTitle: 'Zoom ut' }).addTo(map);
@@ -231,6 +234,24 @@ export default function MapView(props: Props) {
     }
     map.getContainer().classList.toggle('dark-base', !!b.dark);
   }, [props.basemapId, props.customBasemap?.url, props.customBasemap?.maxNativeZoom]);
+
+  // ---------- Reguleringsplaner (WMS) ----------
+  const plan = props.planOverlay ?? PLAN_DEFAULT;
+  const planSvc = usePlanService(plan.on, plan.layers);
+  const planRef = useRef<L.TileLayer.WMS | null>(null);
+  const planKey = planSvc.status === 'ok' ? `${planSvc.res.url}|${planSvc.res.layers.join(',')}` : '';
+  useEffect(() => {
+    const map = mapRef.current!;
+    planRef.current?.remove();
+    planRef.current = null;
+    if (!plan.on || planSvc.status !== 'ok') return;
+    planRef.current = L.tileLayer.wms(planSvc.res.url, {
+      layers: planSvc.res.layers.join(','), format: 'image/png', transparent: true, version: '1.3.0',
+      pane: 'planPane', opacity: plan.opacity, attribution: PLAN_ATTRIBUTION, maxZoom: 22,
+    }).addTo(map);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan.on, planKey]);
+  useEffect(() => { planRef.current?.setOpacity(plan.opacity); }, [plan.opacity, planKey]);
 
   // ---------- Droneortofoto ----------
   useEffect(() => {

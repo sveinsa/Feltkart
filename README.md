@@ -507,3 +507,17 @@ Android-demoen (`?demo=android` og siden Android-app) har simulert posisjon ved 
 - Samme rettelse i Innmåling-registeret (`SurveyRegister.tsx`, `crsBase`).
 
 Endret: `survey.ts` (`effectiveCrs`), `FieldPanel.tsx`, `SurveyRegister.tsx`, `readme.ts`.
+
+## Reguleringsplaner som kartlag (v 7.6)
+**Nytt:** Under **Bakgrunnskart** (og i panelet i **Terreng 3D**) finnes valget **Gjeldende reguleringsplaner**. Det er et eget lag oppå bakgrunnen, så det virker sammen med både kart og ortofoto, og du justerer gjennomsiktigheten med glidebryteren (standard 70 %).
+
+- **Kilde:** DiBKs nasjonale arealplankartløsning (`nap.ft.dibk.no`, WMS). Hvis den ikke svarer, prøves Geonorges reguleringsplan-WMS. Planene eies av kommunene, så dekning og aktualitet varierer.
+- **Lagvalg:** Appen henter `GetCapabilities` når laget slås på og bruker laget «Vertikalnivå 2» (flater på bakken). Finnes ikke det, brukes rotlaget, ellers alle navngitte lag. Under **Avansert** kan du skrive inn lagnavn selv; det overstyrer valget.
+- **Feil:** Får appen ikke kontakt med tjenesten, står det en feilmelding under laget. Har du skrevet inn lagnavn, tegnes laget likevel direkte fra DiBK.
+- **Terreng 3D:** Samme tjeneste hentes som rutenett (EPSG:3857) og legges over terrenget, under målinger og over ortofoto.
+- **Lagring:** På/av, gjennomsiktighet og eget lagnavn lagres per prosjekt (`settings.planOverlay`).
+- **Begrensninger:** Bare visning. Du kan ikke klikke på en plan for å få opp arealformål eller bestemmelser, og planene tas ikke med i eksport. I Android-appen slår du dem på via «Lag»-knappen i Kart.
+- **Ikke verifisert mot live-tjenesten:** Jeg kunne ikke nå tjenesten fra utviklingsmiljøet. Lagnavn, tegning og reservevalg er testet mot en etterlignet WMS, ikke mot DiBK selv.
+
+Kode: `src/lib/planlag.ts` (tjeneste, lagvalg, URL), `BasemapPicker.tsx`, `MapView.tsx`, `Terrain3D.tsx`.
+

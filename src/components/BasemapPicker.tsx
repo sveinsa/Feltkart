@@ -1,6 +1,7 @@
 import type { OrthoItem } from '../types';
 import type { Project } from '../state';
 import { BASEMAPS, customToBasemap } from '../lib/basemaps';
+import { PLAN_DEFAULT, usePlanService } from '../lib/planlag';
 
 interface Props {
   project: Project;
@@ -13,6 +14,9 @@ export default function BasemapPicker({ project, onZoomTo }: Props) {
   const custom = customToBasemap(project.settings?.customBasemap);
   const all = custom ? [...BASEMAPS, custom] : BASEMAPS;
   const groups: Array<'Kart' | 'Ortofoto' | 'Ingen'> = ['Kart', 'Ortofoto', 'Ingen'];
+  const plan = project.settings?.planOverlay ?? PLAN_DEFAULT;
+  const planSvc = usePlanService(plan.on, plan.layers);
+  const setPlan = (patch: Partial<typeof plan>) => project.updateSettings({ planOverlay: { ...plan, ...patch } });
 
   return (
     <div className="basemap-picker">
@@ -30,6 +34,36 @@ export default function BasemapPicker({ project, onZoomTo }: Props) {
           </div>
         </div>
       ))}
+
+      <div className="bm-group" data-testid="plan-group">
+        <h4>Reguleringsplaner</h4>
+        <div className="ortho-row">
+          <label className="ortho-name">
+            <input type="checkbox" className="chk" data-testid="plan-on" checked={plan.on} onChange={(e) => setPlan({ on: e.target.checked })} />
+            <span>Vis gjeldende reguleringsplaner</span>
+          </label>
+          <div className="ortho-ctrl">
+            <input type="range" min={0.1} max={1} step={0.05} value={plan.opacity} data-testid="plan-opacity"
+              onChange={(e) => setPlan({ opacity: +e.target.value })} aria-label="Gjennomsiktighet reguleringsplaner" />
+            <span className="muted small">{Math.round(plan.opacity * 100)} %</span>
+          </div>
+        </div>
+        {plan.on && planSvc.status === 'loading' && <p className="muted small" data-testid="plan-status">Henter reguleringsplaner …</p>}
+        {plan.on && planSvc.status === 'ok' && (
+          <p className="muted small" data-testid="plan-status">Kilde: {planSvc.res.serviceName}. Lag: {planSvc.res.layers.join(', ')}.</p>
+        )}
+        {plan.on && planSvc.status === 'error' && (
+          <p className="small plan-err" data-testid="plan-status">Fikk ikke kontakt med tjenesten for reguleringsplaner. Sjekk nettforbindelsen, eller skriv inn lagnavn under «Avansert».</p>
+        )}
+        <p className="muted small">Lagt oppå bakgrunnskartet, også i Terreng 3D. Planene vises fra ca. målestokk 1:10 000 og nærmere, og dekningen avhenger av kommunene.</p>
+        <details className="plan-adv">
+          <summary className="small">Avansert</summary>
+          <label className="small">Lagnavn (valgfritt, kommaseparert)
+            <input type="text" data-testid="plan-layers" value={plan.layers ?? ''} placeholder="Finnes automatisk"
+              onChange={(e) => setPlan({ layers: e.target.value })} />
+          </label>
+        </details>
+      </div>
 
       <div className="bm-group">
         <h4>Droneortofoto</h4>
